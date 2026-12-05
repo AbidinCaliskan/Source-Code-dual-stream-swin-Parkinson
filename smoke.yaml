@@ -1,0 +1,55 @@
+# Reduced settings for a quick functional check on the random demo file
+# (scripts/make_demo_data.py). NOT for reproducing the article.
+seed: 0
+data:
+  csv_path: data/demo/demo_parkinsons.csv
+  target: Diagnosis
+  drop_columns: [PatientID, DoctorInCharge]
+  id_column: PatientID
+  expected_n_predictors: 32
+split: {test_size: 0.20, random_state: 0, swin_val_size: 0.20}
+encoding: {clip_out_of_range: true, rounding: round, constant_feature_value: 0.0, g_min: 0, g_max: 255}
+swin:
+  model_name: swin_tiny_patch4_window7_224
+  pretrained: false
+  input_size: 224
+  resize_mode: nearest
+  grayscale_channels: replicate
+  imagenet_normalize: true
+  loss: cross_entropy
+  optimizer: adamw
+  learning_rate: 1.0e-4
+  weight_decay: 0.05
+  batch_size: 16
+  max_epochs: 1
+  early_stopping_patience: null
+  checkpoint_metric: val_accuracy
+  num_workers: 0
+  device: auto
+downstream: {feature_scaler: minmax, k_values: [10, 20], cv_folds: 3, cv_random_state: 0}
+mrmr: {criterion: MID, n_bins: 10, log_base: e}
+classifiers:
+  svm: {kernel: rbf, C: 1.0, gamma: scale}
+  knn: {n_neighbors: 5, weights: uniform}
+  rf:  {n_estimators: 50, random_state: 0}
+baselines:
+  seeds: [0, 1]
+  test_sizes: [0.20, 0.30]
+  inner_cv_folds: 3
+  nested_outer_folds: 3
+  nested_repeats: 1
+  nested_random_state: 0
+  scaler: standard
+  permutation_importance_repeats: 3
+  permutation_importance_scoring: accuracy
+  n_jobs: 1
+  grids:
+    lr:  {C: [0.1, 1]}
+    svm: {C: [1, 10], gamma: [scale]}
+    knn: {n_neighbors: [5, 15], weights: [uniform]}
+    dt:  {max_depth: [3, null], min_samples_leaf: [1]}
+    rf:  {n_estimators: [50], max_features: [sqrt], min_samples_leaf: [1]}
+    gb:  {n_estimators: [50], learning_rate: [0.1], max_depth: [2]}
+    hgb: {max_iter: [50], learning_rate: [0.1], max_leaf_nodes: [15]}
+ablation: {seeds: [0], test_sizes: [0.20, 0.30], models: [svm, knn, rf], tuning: grid}
+output_dir: results_smoke

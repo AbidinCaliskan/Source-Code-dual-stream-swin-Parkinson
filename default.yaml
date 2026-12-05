@@ -1,0 +1,90 @@
+# Default configuration of the reference implementation.
+#
+# Every setting is tagged:
+#   [reported] - stated in the article (section given in brackets)
+#   [choice]   - NOT reported in the article; chosen for this implementation.
+#                Changing a [choice] setting may change the numerical results.
+# See docs/IMPLEMENTATION_NOTES.md for the rationale of each [choice].
+
+seed: 0                                   # [choice] global seed for operations not covered below
+
+data:
+  csv_path: data/raw/parkinsons_disease_data.csv   # [choice] local path; pass --data to override
+  target: Diagnosis                       # [reported] (Sec. 2.1)
+  drop_columns: [PatientID, DoctorInCharge]  # [reported] (Sec. 2.1)
+  id_column: PatientID                    # [reported] identifier column (Sec. 2.1)
+  expected_n_predictors: 32               # [reported] (Sec. 2.1); a warning is raised otherwise
+
+split:
+  test_size: 0.20                         # [reported] stratified 80:20 hold-out (Sec. 2.2.5)
+  random_state: 0                         # [choice] seed of the downstream 80:20 partition
+  swin_val_size: 0.20                     # [choice] validation share inside the training partition
+
+encoding:
+  clip_out_of_range: true                 # [choice] clip normalized test values to [0, 1] (Sec. 2.2.1: not reported)
+  rounding: round                         # [choice] "round" (nearest) or "floor" (Sec. 2.2.1: not reported)
+  constant_feature_value: 0.0             # [choice] value used when max == min on the training subset
+  g_min: 0                                # [reported] Eq. (2)
+  g_max: 255                              # [reported] Eq. (2)
+
+swin:
+  model_name: swin_tiny_patch4_window7_224   # [choice] Swin-T (stage depths 2-2-6-2 match Fig. 4; variant not reported)
+  pretrained: true                        # [choice] ImageNet initialization (not reported)
+  input_size: 224                         # [reported] (Sec. 2.2.5)
+  resize_mode: nearest                    # [choice] "nearest" (exact nearest neighbor), "bilinear" or "bicubic"; interpolation for 6x6 / 4x4 -> 224x224 (not reported)
+  grayscale_channels: replicate           # [choice] "replicate" (1 -> 3 channels) or "single" (in_chans=1)
+  imagenet_normalize: true                # [choice] ImageNet mean/std normalization of the inputs
+  loss: cross_entropy                     # [reported] (Sec. 2.2.5)
+  optimizer: adamw                        # [reported] (Sec. 2.2.5)
+  learning_rate: 1.0e-4                   # [reported] (Sec. 2.2.5)
+  weight_decay: 0.05                      # [choice] AdamW weight decay (not reported)
+  batch_size: 16                          # [reported] (Sec. 2.2.5)
+  max_epochs: 15                          # [reported] "at most 15 epochs" (Sec. 2.2.5)
+  early_stopping_patience: null           # [choice] null = no early stopping (criterion not reported)
+  checkpoint_metric: val_accuracy         # [choice] "best validation performance" (Sec. 2.2.5); ties -> lower val loss
+  num_workers: 0                          # [choice]
+  device: auto                            # [choice] "auto", "cuda" or "cpu"
+
+downstream:
+  feature_scaler: minmax                  # [choice] normalization of Swin features before mRMR/classifiers ("minmax" or "standard")
+  k_values: [100, 200, 300, 400]          # [reported] (Sec. 2.2.3)
+  cv_folds: 5                             # [reported] (Sec. 2.2.5)
+  cv_random_state: 0                      # [choice] shuffling seed of the downstream 5-fold CV
+
+mrmr:
+  criterion: MID                          # [reported] Eq. (18)-(19)
+  n_bins: 10                              # [choice] equal-frequency bins for mutual information of continuous features
+  log_base: e                             # [choice] natural logarithm (does not change the ranking)
+
+classifiers:                              # [reported] fixed across experiments (Sec. 2.2.5); values [choice]
+  svm: {kernel: rbf, C: 1.0, gamma: scale}
+  knn: {n_neighbors: 5, weights: uniform}
+  rf:  {n_estimators: 100, random_state: 0}
+
+baselines:
+  seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]   # [reported] seeds 0-9 (Sec. 2.2.5)
+  test_sizes: [0.20, 0.30]                # [reported] 80:20 and 70:30
+  inner_cv_folds: 5                       # [reported] stratified 5-fold grid search
+  nested_outer_folds: 5                   # [reported]
+  nested_repeats: 2                       # [reported]
+  nested_random_state: 0                  # [choice] nested CV seeds not reported
+  scaler: standard                        # [choice] scaler for LR, SVM, kNN (definition not reported)
+  permutation_importance_repeats: 30      # [choice] (not reported)
+  permutation_importance_scoring: accuracy  # [choice] (not reported)
+  n_jobs: 1                               # [reported] timing on one CPU core
+  grids:
+    lr:  {C: [0.01, 0.1, 1, 10, 100]}                                   # [reported]
+    svm: {C: [0.1, 1, 10, 100], gamma: [scale, 0.003, 0.01, 0.03, 0.1, 0.3]}  # [reported]; "scale" = 1/(p Var(X))
+    knn: {n_neighbors: [3, 5, 7, 9, 11, 15, 21, 31, 41, 51, 61, 71], weights: [uniform, distance]}  # [choice] values within reported 3-71
+    dt:  {max_depth: [3, 4, 5, 6, 7, 8, 9, 10, null], min_samples_leaf: [1, 2, 5, 10, 20]}         # [choice] values within reported ranges
+    rf:  {n_estimators: [300], max_features: [sqrt, 0.5], min_samples_leaf: [1, 5]}               # [reported]
+    gb:  {n_estimators: [200], learning_rate: [0.05, 0.1], max_depth: [2, 3]}                     # [reported]
+    hgb: {max_iter: [300], learning_rate: [0.05, 0.1], max_leaf_nodes: [7, 15, 31]}               # [reported]
+
+ablation:
+  seeds: [0, 1, 2]                        # [reported] (Sec. 2.2.5)
+  test_sizes: [0.20, 0.30]                # [reported]
+  models: [svm, knn, rf]                  # [reported]
+  tuning: grid                            # [choice] "grid" (baseline grids) or "fixed" (downstream classifiers)
+
+output_dir: results                       # [choice]

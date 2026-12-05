@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the accompanying article."
+title: "Reference implementation of a dual-stream Swin Transformer feature fusion framework for Parkinson's disease classification"
+version: 1.0.0
+license: MIT
+authors:
+  - family-names: "Çalışkan"
+    given-names: "Abidin"
+preferred-citation:
+  type: article
+  title: "A Dual-Stream Swin Transformer Feature Fusion Framework for Parkinson's Disease Classification from Image Representations of Synthetic Clinical Tabular Data"
+  authors:
+    - family-names: "Çalışkan"
+      given-names: "Abidin"
+  journal: "Expert Systems with Applications"
+  status: submitted
